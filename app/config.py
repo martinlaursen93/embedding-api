@@ -49,8 +49,8 @@ class Settings(BaseSettings):
         default=1,
         gt=0,
         description=(
-            "Max model calls running at once. 1 fits CPU: one forward pass "
-            "already uses all cores, so more would only compete for them."
+            "Max model calls running at once. 1 is a conservative default; whether "
+            "more helps depends on the machine: measure with scripts/tune_concurrency.py."
         ),
     )
     queue_timeout_seconds: float = Field(

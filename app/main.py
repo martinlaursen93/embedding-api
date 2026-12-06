@@ -78,7 +78,7 @@ def create_app(
     app.middleware("http")(log_requests)
     app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
     app.add_exception_handler(StarletteHTTPException, http_error_handler)  # type: ignore[arg-type]
-    # One forward pass already uses all CPU cores; more at once only compete.
+    # Bounds parallel model calls: each one uses many CPU threads and its own memory.
     inference_slots = asyncio.Semaphore(settings.max_concurrent_inferences)
 
     @app.get(
