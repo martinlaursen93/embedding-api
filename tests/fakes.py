@@ -11,6 +11,8 @@ class FakeEmbedder:
     def __init__(self, state: State = "ready") -> None:
         self.state: State = state
         self.calls: list[tuple[list[str], InputType]] = []
+        # Set to make encode() report these truncation flags instead of all False.
+        self.truncated: list[bool] | None = None
 
     def start_loading(self) -> None:
         """No-op: tests set `state` directly."""
@@ -26,4 +28,4 @@ class FakeEmbedder:
             [1.0 if axis == i % EMBEDDING_DIM else 0.0 for axis in range(EMBEDDING_DIM)]
             for i in range(len(texts))
         ]
-        return vectors, [False] * len(texts)
+        return vectors, self.truncated or [False] * len(texts)

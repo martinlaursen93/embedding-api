@@ -1,8 +1,30 @@
 """Request and response bodies of the HTTP API."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+from app.config import Settings
+from app.embedder import InputType
+
+# Pydantic fixes field limits when the class is defined, so the request limits
+# are read from the environment once, at import. They can't change at runtime.
+_limits = Settings()
+
+
+def _reject_blank(text: str) -> str:
+    # Whitespace-only input embeds to noise; reject it instead of guessing.
+    # The text is never modified.
+    if not text.strip():
+        raise ValueError("text must contain non-whitespace characters")
+    return text
+
+
+Text = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=_limits.max_text_chars),
+    AfterValidator(_reject_blank),
+]
 
 
 class StatusResponse(BaseModel):
@@ -12,5 +34,63 @@ class StatusResponse(BaseModel):
         description=(
             "'ok': process is alive. 'ready': model loaded, /embed can be used. "
             "'loading': model still loading. 'failed': model could not be loaded."
+        ),
+    )
+
+
+class EmbedRequest(BaseModel):
+    """Body of POST /embed."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "texts": [
+                        "Hvor meget protein skal en voksen spise om dagen?",
+                        "Hvordan laver man rugbrød?",
+                    ],
+                    "input_type": "query",
+                }
+            ]
+        },
+    )
+
+    texts: list[Text] = Field(
+        min_length=1,
+        max_length=_limits.max_texts_per_request,
+        description=(
+            f"Texts to embed: 1-{_limits.max_texts_per_request} items, each "
+            f"1-{_limits.max_text_chars} characters and not whitespace-only. "
+            "Any language. Texts over 512 tokens are truncated (see `truncated`)."
+        ),
+    )
+    input_type: InputType = Field(
+        description=(
+            "'query': search queries, and also symmetric tasks (semantic similarity, "
+            "paraphrase or bitext matching) and embeddings used as features "
+            "(classification, clustering). 'passage': documents to be retrieved by "
+            "queries. For search, embed documents as 'passage' and the search text as "
+            "'query'. Embeddings of different input types are not interchangeable."
+        ),
+    )
+
+
+class EmbedResponse(BaseModel):
+    """Body of a successful POST /embed."""
+
+    model: str = Field(description="Hugging Face ID of the model that made the embeddings.")
+    dimension: int = Field(description="Length of each embedding vector.")
+    embeddings: list[list[float]] = Field(
+        description=(
+            "One vector per input text, in input order. Vectors are L2-normalised, so "
+            "the dot product is the cosine similarity. Scores typically fall between "
+            "0.7 and 1.0 for this model; only their relative order is meaningful."
+        ),
+    )
+    truncated: list[bool] = Field(
+        description=(
+            "Per input text, in input order: true if the text was longer than the "
+            "model's 512-token limit and only its beginning was embedded."
         ),
     )

@@ -32,6 +32,27 @@ class Settings(BaseSettings):
         gt=0,
         description="Max texts per forward pass. Caps memory use per request.",
     )
+    max_texts_per_request: int = Field(
+        default=64,
+        gt=0,
+        description="Max number of texts in one /embed request.",
+    )
+    max_text_chars: int = Field(
+        default=8000,
+        gt=0,
+        description=(
+            "Max characters per text. Bounds request size; texts over the model's "
+            "512-token limit can still occur and are flagged as truncated."
+        ),
+    )
+    max_concurrent_inferences: int = Field(
+        default=1,
+        gt=0,
+        description=(
+            "Max model calls running at once. 1 fits CPU: one forward pass "
+            "already uses all cores, so more would only compete for them."
+        ),
+    )
 
     @field_validator("log_level", mode="before")
     @classmethod

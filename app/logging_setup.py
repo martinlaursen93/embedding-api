@@ -24,8 +24,19 @@ _HANDLER_NAME = "app-json"
 
 # The current request's ID, readable from any code running for that request.
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
+# Extra fields for the current request's access line, filled by route handlers.
+_log_fields_var: ContextVar[dict[str, object] | None] = ContextVar(
+    "log_fields", default=None
+)
 
 access_logger = logging.getLogger("app.access")
+
+
+def add_log_fields(**fields: object) -> None:
+    """Add fields to the current request's access line. No-op outside a request."""
+    current = _log_fields_var.get()
+    if current is not None:
+        current.update(fields)
 
 
 def resolve_request_id(header_value: str | None) -> str:
@@ -87,6 +98,9 @@ async def log_requests(
     """Assign a request ID, return it as a header, and log one line per request."""
     request_id = resolve_request_id(request.headers.get(REQUEST_ID_HEADER))
     token = request_id_var.set(request_id)
+    # The handler mutates this same dict, so its fields are visible here after.
+    extra_fields: dict[str, object] = {}
+    fields_token = _log_fields_var.set(extra_fields)
     start = time.perf_counter()
     # If the handler raises, nothing below sets a status: the client gets a 500.
     status = 500
@@ -104,7 +118,9 @@ async def log_requests(
                     "path": request.url.path,
                     "status": status,
                     "latency_ms": round((time.perf_counter() - start) * 1000, 2),
+                    **extra_fields,
                 }
             },
         )
+        _log_fields_var.reset(fields_token)
         request_id_var.reset(token)

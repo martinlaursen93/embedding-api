@@ -1,11 +1,10 @@
 """Tests for JSON logging, request IDs and the access log."""
 
-import io
 import json
 import logging
 import sys
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,20 +20,6 @@ from app.main import create_app
 from tests.fakes import FakeEmbedder
 
 ReadLines = Callable[[], list[dict[str, object]]]
-
-
-@pytest.fixture
-def log_lines() -> Iterator[ReadLines]:
-    """Capture everything logged during the test, as parsed JSON lines."""
-    stream = io.StringIO()
-    handler = logging.StreamHandler(stream)
-    handler.setFormatter(JsonFormatter())
-    root = logging.getLogger()
-    root.addHandler(handler)
-    try:
-        yield lambda: [json.loads(line) for line in stream.getvalue().splitlines()]
-    finally:
-        root.removeHandler(handler)
 
 
 def access_lines(read: ReadLines) -> list[dict[str, object]]:
