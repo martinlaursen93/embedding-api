@@ -132,7 +132,7 @@ All settings are environment variables. Defaults work out of the box.
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` (any case). |
 | `MODEL_NAME` | `intfloat/multilingual-e5-large` | Hugging Face model to load. |
 | `MODEL_REVISION` | `3d7cfbda…` (a commit) | Pinned, so every install gets the same weights. |
-| `DEVICE` | `cpu` | `cpu`, or `cuda` on a machine with an NVIDIA GPU. |
+| `DEVICE` | `cpu` | `cpu`. `cuda` needs a CUDA build of PyTorch: point the PyTorch index in `pyproject.toml` to a CUDA one and run `uv sync`. |
 | `ENCODE_BATCH_SIZE` | `32` | Texts per forward pass. Caps memory use. |
 | `MAX_TEXTS_PER_REQUEST` | `64` | Most texts in one `/embed` request. |
 | `MAX_TEXT_CHARS` | `8000` | Most characters per text. |
