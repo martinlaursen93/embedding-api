@@ -9,12 +9,23 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings
 from app.embedder import Embedder
-from app.errors import validation_error_handler
+from app.errors import (
+    catch_unhandled_errors,
+    http_error_handler,
+    validation_error_handler,
+)
 from app.logging_setup import add_log_fields, configure_logging, log_requests
-from app.schemas import EmbedRequest, EmbedResponse, StatusResponse
+from app.schemas import (
+    EmbedRequest,
+    EmbedResponse,
+    ErrorResponse,
+    StatusResponse,
+    ValidationErrorResponse,
+)
 
 # Not read from package metadata: this is an uninstalled app, so
 # importlib.metadata cannot see it. Keep in sync with pyproject.toml.
@@ -61,8 +72,12 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.embedder = embedder
+    # The middleware added last runs outermost. log_requests must wrap
+    # catch_unhandled_errors, so a crash's 500 still has the request ID.
+    app.middleware("http")(catch_unhandled_errors)
     app.middleware("http")(log_requests)
     app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(StarletteHTTPException, http_error_handler)  # type: ignore[arg-type]
     # One forward pass already uses all CPU cores; more at once only compete.
     inference_slots = asyncio.Semaphore(settings.max_concurrent_inferences)
 
@@ -96,8 +111,15 @@ def create_app(
         "/embed",
         summary="Embed texts",
         responses={
-            503: {"description": "Model not loaded yet (or failed to load). Retry later."},
-            500: {"description": "Unexpected server error."},
+            422: {
+                "model": ValidationErrorResponse,
+                "description": "Invalid request. `loc` says which field or text.",
+            },
+            503: {
+                "model": ErrorResponse,
+                "description": "Model not ready, or server busy. Retry later.",
+            },
+            500: {"model": ErrorResponse, "description": "Unexpected server error."},
         },
     )
     async def embed(body: EmbedRequest, embedder: EmbedderDep) -> EmbedResponse:
@@ -110,13 +132,25 @@ def create_app(
             raise HTTPException(status_code=503, detail="Model is not ready.")
 
         # Only the model call holds a slot; everything else runs concurrently.
+        # Waiting for a slot is bounded: under load, a fast 503 beats a hang.
         queued_at = time.perf_counter()
-        async with inference_slots:
+        try:
+            async with asyncio.timeout(settings.queue_timeout_seconds):
+                await inference_slots.acquire()
+        except TimeoutError:
+            waited_ms = round((time.perf_counter() - queued_at) * 1000, 2)
+            add_log_fields(queue_wait_ms=waited_ms)
+            raise HTTPException(
+                status_code=503, detail="Server busy, retry later."
+            ) from None
+        try:
             started_at = time.perf_counter()
             vectors, truncated = await run_in_threadpool(
                 embedder.encode, body.texts, body.input_type
             )
             finished_at = time.perf_counter()
+        finally:
+            inference_slots.release()
 
         add_log_fields(
             n_truncated=sum(truncated),

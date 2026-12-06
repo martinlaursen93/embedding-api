@@ -76,6 +76,36 @@ class EmbedRequest(BaseModel):
     )
 
 
+_REQUEST_ID_DESCRIPTION = (
+    "ID of this request, also sent in the X-Request-ID header. "
+    "Quote it when reporting a problem."
+)
+
+
+class ErrorResponse(BaseModel):
+    """Body of every error response except 422."""
+
+    detail: str = Field(description="What went wrong.")
+    request_id: str = Field(description=_REQUEST_ID_DESCRIPTION)
+
+
+class ValidationErrorItem(BaseModel):
+    """One problem found in a request."""
+
+    type: str = Field(description="Machine-readable error type, e.g. 'string_too_long'.")
+    loc: list[str | int] = Field(
+        description="Where the problem is, e.g. ['body', 'texts', 3] for the fourth text."
+    )
+    msg: str = Field(description="Human-readable explanation.")
+
+
+class ValidationErrorResponse(BaseModel):
+    """Body of a 422. The rejected values are deliberately not echoed back."""
+
+    detail: list[ValidationErrorItem] = Field(description="One entry per problem found.")
+    request_id: str = Field(description=_REQUEST_ID_DESCRIPTION)
+
+
 class EmbedResponse(BaseModel):
     """Body of a successful POST /embed."""
 

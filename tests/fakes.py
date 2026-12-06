@@ -13,6 +13,8 @@ class FakeEmbedder:
         self.calls: list[tuple[list[str], InputType]] = []
         # Set to make encode() report these truncation flags instead of all False.
         self.truncated: list[bool] | None = None
+        # Set to make encode() raise, as a crashing model would.
+        self.error: Exception | None = None
 
     def start_loading(self) -> None:
         """No-op: tests set `state` directly."""
@@ -23,6 +25,8 @@ class FakeEmbedder:
         if self.state != "ready":
             raise RuntimeError("encode() called before the model finished loading")
         self.calls.append((list(texts), input_type))
+        if self.error is not None:
+            raise self.error
         # Text i gets the unit vector along axis i: distinct and length 1.
         vectors = [
             [1.0 if axis == i % EMBEDDING_DIM else 0.0 for axis in range(EMBEDDING_DIM)]

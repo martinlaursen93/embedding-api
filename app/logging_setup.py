@@ -102,7 +102,8 @@ async def log_requests(
     extra_fields: dict[str, object] = {}
     fields_token = _log_fields_var.set(extra_fields)
     start = time.perf_counter()
-    # If the handler raises, nothing below sets a status: the client gets a 500.
+    # Crashes become a 500 response further in (errors.py). This default only
+    # applies if call_next itself raises, e.g. on cancellation.
     status = 500
     try:
         response = await call_next(request)

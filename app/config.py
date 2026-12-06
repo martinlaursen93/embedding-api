@@ -53,6 +53,14 @@ class Settings(BaseSettings):
             "already uses all cores, so more would only compete for them."
         ),
     )
+    queue_timeout_seconds: float = Field(
+        default=30,
+        gt=0,
+        description=(
+            "Max seconds a request waits for its turn at the model before getting "
+            "503 (busy). Bounds the queue under load; started work is never cut off."
+        ),
+    )
 
     @field_validator("log_level", mode="before")
     @classmethod

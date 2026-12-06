@@ -9,15 +9,12 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
 from app.logging_setup import (
     JsonFormatter,
     configure_logging,
     request_id_var,
     resolve_request_id,
 )
-from app.main import create_app
-from tests.fakes import FakeEmbedder
 
 ReadLines = Callable[[], list[dict[str, object]]]
 
@@ -107,22 +104,6 @@ def test_query_string_is_not_logged(client: TestClient, log_lines: ReadLines) ->
     [line] = access_lines(log_lines)
     assert line["path"] == "/health"
     assert "do-not-log-me" not in json.dumps(line)
-
-
-def test_crashing_handler_is_logged_as_500(log_lines: ReadLines) -> None:
-    app = create_app(Settings(log_level="INFO"), embedder=FakeEmbedder())  # type: ignore[arg-type]
-
-    @app.get("/boom")
-    def boom() -> None:
-        raise RuntimeError("boom")
-
-    with TestClient(app, raise_server_exceptions=False) as client:
-        response = client.get("/boom")
-
-    assert response.status_code == 500
-    [line] = access_lines(log_lines)
-    assert line["path"] == "/boom"
-    assert line["status"] == 500
 
 
 # --- JsonFormatter -----------------------------------------------------------
