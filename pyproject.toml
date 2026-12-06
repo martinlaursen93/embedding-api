@@ -32,3 +32,6 @@ dev = [
 # The app is not an installed package; put the repo root on sys.path so
 # tests can `import app`.
 pythonpath = ["."]
+# Tests that load the real model are opt-in: `uv run pytest -m slow`.
+addopts = "-m 'not slow'"
+markers = ["slow: loads the real model (large download, slow)"]

@@ -15,6 +15,23 @@ class Settings(BaseSettings):
         default="INFO",
         description="Minimum level of log lines to emit (case-insensitive).",
     )
+    model_name: str = Field(
+        default="intfloat/multilingual-e5-large",
+        description="Hugging Face model ID to load.",
+    )
+    model_revision: str = Field(
+        default="3d7cfbdacd47fdda877c5cd8a79fbcc4f2a574f3",
+        description="Model commit hash. Pinned so every deploy gets the same weights.",
+    )
+    device: str = Field(
+        default="cpu",
+        description="Torch device to run the model on, e.g. 'cpu' or 'cuda'.",
+    )
+    encode_batch_size: int = Field(
+        default=32,
+        gt=0,
+        description="Max texts per forward pass. Caps memory use per request.",
+    )
 
     @field_validator("log_level", mode="before")
     @classmethod

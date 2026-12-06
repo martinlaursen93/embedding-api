@@ -18,6 +18,7 @@ from app.logging_setup import (
     resolve_request_id,
 )
 from app.main import create_app
+from tests.fakes import FakeEmbedder
 
 ReadLines = Callable[[], list[dict[str, object]]]
 
@@ -124,7 +125,7 @@ def test_query_string_is_not_logged(client: TestClient, log_lines: ReadLines) ->
 
 
 def test_crashing_handler_is_logged_as_500(log_lines: ReadLines) -> None:
-    app = create_app(Settings(log_level="INFO"))
+    app = create_app(Settings(log_level="INFO"), embedder=FakeEmbedder())  # type: ignore[arg-type]
 
     @app.get("/boom")
     def boom() -> None:
